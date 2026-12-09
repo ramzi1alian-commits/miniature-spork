@@ -82,50 +82,57 @@
   var cv=document.createElement('canvas').getContext('2d');
   function mwF(t,f){ cv.font='100px '+(f==='sans-serif'?'sans-serif':'"'+f+'"'); return cv.measureText(t).width; }
   var RSP=[' ','\u200A','\u2006','\u2009','\u2005','\u2004','\u2002',' \u200A',' \u2006',' \u2009','\u2009\u200A','\u2002\u200A'];
+  // قياس سريع: عرض الشطر = مجموع عروض كلماته + عروض المسافات (الكلمات العربية لا تتصل عبر المسافة)
+  var WC={}, SPW=null;
+  function wW(w,fi){ var k=fi+'|'+w, v=WC[k]; if(v===undefined) v=WC[k]=mwF(w,RF[fi]); return v; }
+  function hemiW(h,fi){ var ws=h.split(' '), t=0; for(var i=0;i<ws.length;i++) t+=wW(ws[i],fi); return t+(ws.length-1)*SPW[fi][0]; }
+  function wordStr(w,c){ var s=''; for(var i=0;i<w.length;i++){ if(c[i]) s+='ـ'.repeat(c[i]); s+=w[i]; } return s; }
   function robustFit(text,T){
-    var words=text.split(/\s+/).filter(Boolean), gaps=Math.max(words.length-1,0);
+    var words=text.split(' '), gaps=words.length-1, F=RF.length;
     var cs=words.map(cands), cnt=words.map(function(){return {}}), ptr=words.map(function(){return 0});
     var order=words.map(function(_,i){return i}).filter(function(i){return cs[i].length})
       .sort(function(a,b){return words[b].length-words[a].length});
+    var ww=words.map(function(w){ var r=[]; for(var f=0;f<F;f++) r.push(wW(w,f)); return r; });
     // الزيادة تُرى أكثر من النقص، فتُحسب أثقل قليلًا
-    function score(t){
+    function score(tot){
       var m=0, real=0, over=true;
-      for(var i=0;i<RF.length;i++){
-        var e=(mwF(t,RF[i])-T[i])/T[i], a=Math.abs(e), w=e>0?a*1.5:a;
-        if(w>m) m=w; if(a>real) real=a; if(e<0) over=false;
-      }
+      for(var f=0;f<F;f++){ var e=(tot[f]-T[f])/T[f], a=Math.abs(e), w=e>0?a*1.5:a; if(w>m) m=w; if(a>real) real=a; if(e<0) over=false; }
       return {m:m,real:real,over:over};
     }
-    function copy(c){ return c.map(function(o){ var r={}; for(var k in o) r[k]=o[k]; return r; }); }
-    var cur=build(words,cnt), sc=score(cur), states=[{cnt:copy(cnt),m:sc.m}], n=0;
+    function wordTot(){ var t=[]; for(var f=0;f<F;f++){ var x=0; for(var i=0;i<words.length;i++) x+=ww[i][f]; t.push(x); } return t; }
+    function withSeps(wt,seps){ var t=[]; for(var f=0;f<F;f++){ var x=wt[f]; for(var g=0;g<gaps;g++) x+=SPW[f][seps[g]]; t.push(x); } return t; }
+    var plain=[]; for(var g=0;g<gaps;g++) plain.push(0);
+    function snap(){ return {cnt:cnt.map(function(o){ var r={}; for(var k in o) r[k]=o[k]; return r; }), wt:wordTot()}; }
+    var st=snap(), sc=score(withSeps(st.wt,plain)); st.m=sc.m; var states=[st], n=0;
     while(order.length && !sc.over && n<150){
       var i=order[n%order.length], c=cs[i][ptr[i]++ % cs[i].length];
       cnt[i][c.j]=(cnt[i][c.j]||0)+1;
-      cur=build(words,cnt); sc=score(cur); n++;
-      states.push({cnt:copy(cnt),m:sc.m});
+      var s1=wordStr(words[i],cnt[i]); for(var f=0;f<F;f++) ww[i][f]=wW(s1,f);
+      st=snap(); sc=score(withSeps(st.wt,plain)); st.m=sc.m; states.push(st); n++;
     }
     states.sort(function(a,b){return a.m-b.m});
     var best=null;
     states.slice(0,HP?3:1).forEach(function(st){
-      var seps=[]; for(var g=0;g<gaps;g++) seps.push(' ');
-      var t=build(words,st.cnt,seps), s0=score(t);
+      var seps=plain.slice(), s0=score(withSeps(st.wt,seps));
       if(HP){
         for(var pass=0;pass<4;pass++){
           var improved=false;
           for(var g2=0;g2<gaps;g2++){
             for(var q=0;q<RSP.length;q++){
-              if(RSP[q]===seps[g2]) continue;
-              var old=seps[g2]; seps[g2]=RSP[q];
-              var t2=build(words,st.cnt,seps), s2=score(t2);
-              if(s2.m<s0.m-1e-6){ t=t2; s0=s2; improved=true; } else seps[g2]=old;
+              if(q===seps[g2]) continue;
+              var old=seps[g2]; seps[g2]=q;
+              var s2=score(withSeps(st.wt,seps));
+              if(s2.m<s0.m-1e-6){ s0=s2; improved=true; } else seps[g2]=old;
             }
           }
           if(!improved) break;
         }
       }
-      if(!best || s0.m<best.m) best={text:t,m:s0.m,err:s0.real};
+      if(!best || s0.m<best.m) best={st:st,seps:seps.slice(),m:s0.m,err:s0.real};
     });
-    return {text:best.text,err:best.err};
+    var out=words.map(function(w,k){ return wordStr(w,best.st.cnt[k]); })
+      .reduce(function(a,x,k){ return k? a+RSP[best.seps[k-1]]+x : x; },'');
+    return {text:out,err:best.err};
   }
 
   var RT=null, maxErr=0;
@@ -162,20 +169,29 @@
     var norm=function(h){return h.split(/\s+/).filter(Boolean).join(' ')};
     var widths=[]; lines.forEach(function(p){ p.forEach(function(h){ if(h) widths.push(measure(norm(h))); }); });
     maxErr=0;
-    RT=robust?RF.map(function(f){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=mwF(norm(h),f); if(w>m) m=w; } }); }); return m; }):null;
+    if(robust){
+      WC={}; SPW=RF.map(function(f){ return RSP.map(function(x){ return mwF(x,f); }); });
+      RT=RF.map(function(f,fi){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=hemiW(norm(h),fi); if(w>m) m=w; } }); }); return m; });
+    } else RT=null;
     var target=Math.max.apply(null,widths), maxStretch=0, fine=$('#fine').checked, outLines=[];
     var lay=$('#layout').value, stag=lay!=='side', off=lay==='below'?0:$('#off').value;
     $('#off').disabled=lay!=='stag';
     $('#offV').textContent=off; poemEl.style.setProperty('--off',off+'em');
     var indent=Math.max(0,Math.round(off*size/(measure(' ')||1)));
-    lines.forEach(function(p){
+    for(var li=0;li<lines.length;li++){
+      if(li && li%8===0){
+        $('#stats').textContent='جارٍ الضبط… '+Math.round(li*100/lines.length)+'٪';
+        await new Promise(function(r){ setTimeout(r,0); });
+        if(my!==seq) return;
+      }
+      var p=lines[li];
       var row=document.createElement('div'); row.className='bayt'+(stag?' stag':'');
       var a=half(p[0],target,fine), b=half(p[1],target,fine);
       p.forEach(function(h){ if(h){ var s=(target-measure(norm(h)))/target; if(s>maxStretch) maxStretch=s; } });
       row.appendChild(a.el); row.appendChild(b.el); poemEl.appendChild(row);
       if(stag){ outLines.push(a.text); if(b.text) outLines.push(' '.repeat(indent)+b.text); }
       else outLines.push(a.text+(b.text?'    '+b.text:''));
-    });
+    }
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
       +(robust?'  •  أكبر فرق متوقع بين الخطوط: '+(Math.round(maxErr*1000)/10)+'٪':'')

@@ -177,6 +177,8 @@
     var lay=$('#layout').value, stag=lay!=='side', off=lay==='below'?0:$('#off').value;
     $('#off').disabled=lay!=='stag';
     $('#offV').textContent=off; poemEl.style.setProperty('--off',off+'em');
+    var gap=$('#gap').value, hg=gap==='h'&&stag, every=gap==='h'?1:+gap;
+    poemEl.classList.toggle('hgap',hg);
     var indent=Math.max(0,Math.round(off*size/(measure(' ')||1)));
     for(var li=0;li<lines.length;li++){
       if(li && li%8===0){
@@ -189,8 +191,9 @@
       var a=half(p[0],target,fine), b=half(p[1],target,fine);
       p.forEach(function(h){ if(h){ var s=(target-measure(norm(h)))/target; if(s>maxStretch) maxStretch=s; } });
       row.appendChild(a.el); row.appendChild(b.el); poemEl.appendChild(row);
-      if(stag){ outLines.push(a.text); if(b.text) outLines.push(' '.repeat(indent)+b.text); }
+      if(stag){ outLines.push(a.text); if(b.text){ if(hg) outLines.push(''); outLines.push(' '.repeat(indent)+b.text); } }
       else outLines.push(a.text+(b.text?'    '+b.text:''));
+      if(every && (li+1)%every===0 && li<lines.length-1){ outLines.push(''); row.classList.add('gap'); }
     }
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
@@ -208,6 +211,7 @@
   $('#cal').addEventListener('input',later);
   $('#hp').addEventListener('change',run);
   $('#robust').addEventListener('change',run);
+  $('#gap').addEventListener('change',run);
   $('#off').addEventListener('input',later);
   $('#rails').addEventListener('change',function(){ poemEl.classList.toggle('rails',this.checked); });
   $('#copy').addEventListener('click',function(){

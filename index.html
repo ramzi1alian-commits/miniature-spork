@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ضبط الأبيات بالكشيدة</title>
+<meta name="claude:search" content="أداة لضبط أبيات الشعر العربي بحيث يتساوى عرض كل الأشطر بإضافة الكشيدة (التطويل) تلقائيًا. تلصق القصيدة وتختار الخط والحجم فتظهر الأبيات متساوية ويمكن نسخها. صفحة عربية بسيطة بخطوط نسخ، وتُعرف أيضًا بمطوّل الأبيات أو محاذاة الشعر بالتطويل.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Scheherazade+New:wght@400;600&family=Lateef&family=Markazi+Text&family=Cairo:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>ضبط الأبيات بالكشيدة</h1>
+  <p class="lead">الصق القصيدة، فتُقاس الأشطر بالخط الذي تختاره، وتُضاف الكشيدة إلى الأقصر حتى تتساوى مع أطولها.</p>
+
+  <div class="panel">
+    <label for="src">القصيدة</label>
+    <textarea id="src" spellcheck="false">على قدرِ أهلِ العزمِ تأتي العزائمُ * وتأتي على قدرِ الكرامِ المكارمُ
+وتعظُمُ في عينِ الصغيرِ صغارُها * وتصغُرُ في عينِ العظيمِ العظائمُ
+يكلّفُ سيفُ الدولةِ الجيشَ همَّهُ * وقد عجزتْ عنه الجيوشُ الخضارمُ</textarea>
+    <p class="hint">اكتب كل بيت في سطر، وافصل بين الصدر والعجز بنجمة (*) أو بثلاث مسافات. وإن كتبت كل شطر في سطر مستقل فسأجمع كل شطرين في بيت.</p>
+  </div>
+
+  <div class="panel controls">
+    <div>
+      <label for="font">الخط</label>
+      <select id="font">
+        <option value="Noto Naskh Arabic">نوتو نسخ (الأقرب لخط الجوال)</option>
+        <option value="Amiri">أميري</option>
+        <option value="Scheherazade New">شهرزاد</option>
+        <option value="Lateef">لطيف</option>
+        <option value="Markazi Text">مركزي</option>
+      </select>
+    </div>
+    <div>
+      <label for="size">الحجم: <span id="sizeV">26</span></label>
+      <input id="size" type="range" min="16" max="48" value="26">
+    </div>
+    <div>
+      <label for="layout">وضع البيت</label>
+      <select id="layout">
+        <option value="stag">العجز أسفل الصدر (متدرّج)</option>
+        <option value="below">العجز تحت الصدر مباشرة (بلا إزاحة)</option>
+        <option value="side">الصدر والعجز جنبًا إلى جنب</option>
+      </select>
+    </div>
+    <div>
+      <label for="off">إزاحة العجز: <span id="offV">3</span></label>
+      <input id="off" type="range" min="0" max="8" step="0.5" value="3">
+    </div>
+    <div>
+      <label for="cal">معايرة الكشيدة للجوال: <span id="calV">100</span>٪</label>
+      <input id="cal" type="range" min="60" max="160" step="5" value="100">
+    </div>
+    <label class="check"><input id="hp" type="checkbox" checked> دقة عالية: ضبط المسافات بين الكلمات (نصف كشيدة)</label>
+    <label class="check"><input id="rails" type="checkbox" checked> إظهار حدود الأشطر</label>
+    <label class="check"><input id="fine" type="checkbox"> ضبط الباقي بالمسافات (للعرض فقط)</label>
+  </div>
+
+  <p class="stats" id="stats"></p>
+  <div class="poem rails" id="poem" aria-live="polite"></div>
+
+  <div class="panel" style="margin-top:16px">
+    <label for="out">النص الناتج (بالكشيدة)</label>
+    <textarea id="out" class="out" readonly></textarea>
+    <div class="row">
+      <button id="copy" type="button">نسخ النص</button>
+    </div>
+    <p class="hint">يُفصل بين الصدر والعجز بأربع مسافات. في واتساب وأمثاله يُعرض النص بخط الجوال لا بخط الصفحة، فيختلف العرض قليلًا. اختر «نوتو نسخ» وجرّب اللصق، فإن ظهرت الأشطر المطوّلة أطول من غيرها فزد «معايرة الكشيدة»، وإن ظهرت أقصر فقلّلها، ثم انسخ من جديد.</p>
+  </div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

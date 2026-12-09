@@ -25,7 +25,8 @@
     <div>
       <label for="font">الخط</label>
       <select id="font">
-        <option value="Noto Naskh Arabic">نوتو نسخ (الأقرب لخط الجوال)</option>
+        <option value="sans-serif">خط الجوال نفسه (الأدق لواتساب)</option>
+        <option value="Noto Naskh Arabic">نوتو نسخ</option>
         <option value="Amiri">أميري</option>
         <option value="Scheherazade New">شهرزاد</option>
         <option value="Lateef">لطيف</option>
@@ -52,6 +53,7 @@
       <label for="cal">معايرة الكشيدة للجوال: <span id="calV">100</span>٪</label>
       <input id="cal" type="range" min="60" max="160" step="5" value="100">
     </div>
+    <label class="check"><input id="robust" type="checkbox" checked> متوافق مع كل الخطوط (لواتساب وغيره)</label>
     <label class="check"><input id="hp" type="checkbox" checked> دقة عالية: ضبط المسافات بين الكلمات (نصف كشيدة)</label>
     <label class="check"><input id="rails" type="checkbox" checked> إظهار حدود الأشطر</label>
     <label class="check"><input id="fine" type="checkbox"> ضبط الباقي بالمسافات (للعرض فقط)</label>
@@ -66,7 +68,7 @@
     <div class="row">
       <button id="copy" type="button">نسخ النص</button>
     </div>
-    <p class="hint">يُفصل بين الصدر والعجز بأربع مسافات. في واتساب وأمثاله يُعرض النص بخط الجوال لا بخط الصفحة، فيختلف العرض قليلًا. اختر «نوتو نسخ» وجرّب اللصق، فإن ظهرت الأشطر المطوّلة أطول من غيرها فزد «معايرة الكشيدة»، وإن ظهرت أقصر فقلّلها، ثم انسخ من جديد.</p>
+    <p class="hint">يُفصل بين الصدر والعجز بأربع مسافات. في واتساب وأمثاله يُعرض النص بخط الجوال لا بخط الصفحة، فيختلف العرض قليلًا. اختر «خط الجوال نفسه» وجرّب اللصق، فإن ظهرت الأشطر المطوّلة أطول من غيرها فزد «معايرة الكشيدة»، وإن ظهرت أقصر فقلّلها، ثم انسخ من جديد.</p>
   </div>
 </main>
 

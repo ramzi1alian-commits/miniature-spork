@@ -78,9 +78,61 @@
     return {text:cur,width:w,gaps:gaps};
   }
 
+  var RF=['sans-serif','Noto Naskh Arabic','Amiri','Cairo','Scheherazade New'];
+  var cv=document.createElement('canvas').getContext('2d');
+  function mwF(t,f){ cv.font='100px '+(f==='sans-serif'?'sans-serif':'"'+f+'"'); return cv.measureText(t).width; }
+  var RSP=[' ','\u200A','\u2006','\u2009','\u2005','\u2004','\u2002',' \u200A',' \u2006',' \u2009','\u2009\u200A','\u2002\u200A'];
+  function robustFit(text,T){
+    var words=text.split(/\s+/).filter(Boolean), gaps=Math.max(words.length-1,0);
+    var cs=words.map(cands), cnt=words.map(function(){return {}}), ptr=words.map(function(){return 0});
+    var order=words.map(function(_,i){return i}).filter(function(i){return cs[i].length})
+      .sort(function(a,b){return words[b].length-words[a].length});
+    // الزيادة تُرى أكثر من النقص، فتُحسب أثقل قليلًا
+    function score(t){
+      var m=0, real=0, over=true;
+      for(var i=0;i<RF.length;i++){
+        var e=(mwF(t,RF[i])-T[i])/T[i], a=Math.abs(e), w=e>0?a*1.5:a;
+        if(w>m) m=w; if(a>real) real=a; if(e<0) over=false;
+      }
+      return {m:m,real:real,over:over};
+    }
+    function copy(c){ return c.map(function(o){ var r={}; for(var k in o) r[k]=o[k]; return r; }); }
+    var cur=build(words,cnt), sc=score(cur), states=[{cnt:copy(cnt),m:sc.m}], n=0;
+    while(order.length && !sc.over && n<150){
+      var i=order[n%order.length], c=cs[i][ptr[i]++ % cs[i].length];
+      cnt[i][c.j]=(cnt[i][c.j]||0)+1;
+      cur=build(words,cnt); sc=score(cur); n++;
+      states.push({cnt:copy(cnt),m:sc.m});
+    }
+    states.sort(function(a,b){return a.m-b.m});
+    var best=null;
+    states.slice(0,HP?3:1).forEach(function(st){
+      var seps=[]; for(var g=0;g<gaps;g++) seps.push(' ');
+      var t=build(words,st.cnt,seps), s0=score(t);
+      if(HP){
+        for(var pass=0;pass<4;pass++){
+          var improved=false;
+          for(var g2=0;g2<gaps;g2++){
+            for(var q=0;q<RSP.length;q++){
+              if(RSP[q]===seps[g2]) continue;
+              var old=seps[g2]; seps[g2]=RSP[q];
+              var t2=build(words,st.cnt,seps), s2=score(t2);
+              if(s2.m<s0.m-1e-6){ t=t2; s0=s2; improved=true; } else seps[g2]=old;
+            }
+          }
+          if(!improved) break;
+        }
+      }
+      if(!best || s0.m<best.m) best={text:t,m:s0.m,err:s0.real};
+    });
+    return {text:best.text,err:best.err};
+  }
+
+  var RT=null, maxErr=0;
   function half(txt,target,fine){
     var el=document.createElement('span'); el.className='half'; el.style.width=target+'px';
     if(!txt){ return {el:el,text:''}; }
+    if(RT){ var rr=robustFit(txt.split(/\s+/).filter(Boolean).join(' '),RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err; return {el:el,text:rr.text}; }
     var r=fit(txt,target); el.textContent=r.text;
     if(fine && r.gaps>0 && r.width<target) el.style.wordSpacing=((target-r.width)/r.gaps)+'px';
     return {el:el,text:r.text};
@@ -92,9 +144,13 @@
     var my=++seq;
     var fam=$('#font').value, size=+$('#size').value;
     $('#sizeV').textContent=size;
-    try{ await document.fonts.load(size+'px "'+fam+'"','بسم الله'); }catch(e){}
+    var sys=fam==='sans-serif';
+    if(!sys){ try{ await document.fonts.load(size+'px "'+fam+'"','بسم الله'); }catch(e){} }
+    var robust=$('#robust').checked;
+    if(robust){ try{ await Promise.all(RF.filter(function(f){return f!=='sans-serif'}).map(function(f){return document.fonts.load('100px "'+f+'"','بسم الله')})); }catch(e){} }
     if(my!==seq) return;
-    var font=size+'px "'+fam+'", serif';
+    $('#cal').disabled=robust; $('#fine').disabled=robust;
+    var font=size+'px '+(sys?'sans-serif':'"'+fam+'", serif');
     poemEl.style.font=font; poemEl.style.lineHeight='2.15'; probe.style.font=font;
     KW=measure('\u0640'); HP=$('#hp').checked; CAL=(+$('#cal').value)/100; $('#calV').textContent=$('#cal').value;
     var lines=parse(src.value);
@@ -105,6 +161,8 @@
     }
     var norm=function(h){return h.split(/\s+/).filter(Boolean).join(' ')};
     var widths=[]; lines.forEach(function(p){ p.forEach(function(h){ if(h) widths.push(measure(norm(h))); }); });
+    maxErr=0;
+    RT=robust?RF.map(function(f){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=mwF(norm(h),f); if(w>m) m=w; } }); }); return m; }):null;
     var target=Math.max.apply(null,widths), maxStretch=0, fine=$('#fine').checked, outLines=[];
     var lay=$('#layout').value, stag=lay!=='side', off=lay==='below'?0:$('#off').value;
     $('#off').disabled=lay!=='stag';
@@ -120,6 +178,7 @@
     });
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
+      +(robust?'  •  أكبر فرق متوقع بين الخطوط: '+(Math.round(maxErr*1000)/10)+'٪':'')
       +(maxStretch>0.35?'  •  تفاوت كبير بين الأشطر، وقد يبدو المدّ ظاهرًا':'');
   }
 
@@ -132,6 +191,7 @@
   $('#layout').addEventListener('change',run);
   $('#cal').addEventListener('input',later);
   $('#hp').addEventListener('change',run);
+  $('#robust').addEventListener('change',run);
   $('#off').addEventListener('input',later);
   $('#rails').addEventListener('change',function(){ poemEl.classList.toggle('rails',this.checked); });
   $('#copy').addEventListener('click',function(){

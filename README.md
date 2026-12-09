@@ -18,15 +18,17 @@ python3 -m http.server 8000
 
 ثم افتح `http://localhost:8000`.
 
-## النشر على GitHub Pages
-1. ارفع المشروع إلى مستودع جديد على فرع `main`.
-2. من إعدادات المستودع: Settings ← Pages ← Source ← اختر **GitHub Actions**.
-3. عند كل دفع إلى `main` يعمل ملف `.github/workflows/pages.yml` وينشر الصفحة تلقائيًا.
+## تطبيق أندرويد
+عند كل دفع إلى `main` يبني ملف `.github/workflows/build-apk.yml` تطبيق أندرويد (APK) وينشره في قسم **Releases** في المستودع.
+افتح Releases من الجوال، ونزّل `kashida-poetry.apk` وثبّته.
+
+مجلد `android/` يحوي غلاف التطبيق، ويُنسخ إليه `index.html` و`app.js` و`style.css` أثناء البناء، فيكفي تعديل ملفات الصفحة.
 
 ## الملفات
 - `index.html` الصفحة.
 - `style.css` التنسيق.
 - `app.js` منطق القياس والتطويل.
+- `android/` مشروع تطبيق أندرويد.
 
 ## الرخصة
 MIT

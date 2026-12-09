@@ -138,6 +138,7 @@
     var btn=this, v=outEl.value;
     function done(){ btn.textContent='تم النسخ'; setTimeout(function(){btn.textContent='نسخ النص'},1500); }
     function fallback(){ try{ outEl.select(); document.execCommand('copy'); done(); }catch(e){} }
+    if(window.AndroidBridge){ try{ AndroidBridge.copy(v); done(); return; }catch(e){} }
     try{ navigator.clipboard.writeText(v).then(done,fallback); }catch(e){ fallback(); }
   });
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(run);

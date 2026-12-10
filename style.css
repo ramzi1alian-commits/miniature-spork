@@ -46,3 +46,8 @@ button.ghost{background:transparent;color:var(--accent)}
 
 .bayt.gap{margin-bottom:1.1em}
 .poem.hgap .bayt.stag .half+.half{margin-top:1.1em}
+/* خطوط إرشادية لحدود المستطيلات الثلاثة (للمعاينة فقط) */
+.poem.rails.guides .bayt.stag{position:relative}
+.poem.rails.guides .bayt.stag::before,.poem.rails.guides .bayt.stag::after{content:"";position:absolute;top:-.2em;bottom:-.35em;width:0;border-right:1.5px dashed var(--accent);opacity:.6;pointer-events:none}
+.poem.rails.guides .bayt.stag::before{right:var(--gD)}
+.poem.rails.guides .bayt.stag::after{right:var(--gT)}

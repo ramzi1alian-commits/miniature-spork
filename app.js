@@ -79,16 +79,17 @@
   }
 
   var RF=['sans-serif','Noto Naskh Arabic','Amiri','Cairo','Scheherazade New'];
+  var FL=RF;
   var cv=document.createElement('canvas').getContext('2d');
   function mwF(t,f){ cv.font='100px '+(f==='sans-serif'?'sans-serif':'"'+f+'"'); return cv.measureText(t).width; }
   var RSP=[' ','\u200A','\u2006','\u2009','\u2005','\u2004','\u2002',' \u200A',' \u2006',' \u2009','\u2009\u200A','\u2002\u200A'];
   // قياس سريع: عرض الشطر = مجموع عروض كلماته + عروض المسافات (الكلمات العربية لا تتصل عبر المسافة)
   var WC={}, SPW=null;
-  function wW(w,fi){ var k=fi+'|'+w, v=WC[k]; if(v===undefined) v=WC[k]=mwF(w,RF[fi]); return v; }
+  function wW(w,fi){ var k=fi+'|'+w, v=WC[k]; if(v===undefined) v=WC[k]=mwF(w,FL[fi]); return v; }
   function hemiW(h,fi){ var ws=h.split(' '), t=0; for(var i=0;i<ws.length;i++) t+=wW(ws[i],fi); return t+(ws.length-1)*SPW[fi][0]; }
   function wordStr(w,c){ var s=''; for(var i=0;i<w.length;i++){ if(c[i]) s+='ـ'.repeat(c[i]); s+=w[i]; } return s; }
   function robustFit(text,T){
-    var words=text.split(' '), gaps=words.length-1, F=RF.length;
+    var words=text.split(' '), gaps=words.length-1, F=FL.length;
     var cs=words.map(cands), cnt=words.map(function(){return {}}), ptr=words.map(function(){return 0});
     var order=words.map(function(_,i){return i}).filter(function(i){return cs[i].length})
       .sort(function(a,b){return words[b].length-words[a].length});
@@ -132,14 +133,33 @@
     });
     var out=words.map(function(w,k){ return wordStr(w,best.st.cnt[k]); })
       .reduce(function(a,x,k){ return k? a+RSP[best.seps[k-1]]+x : x; },'');
-    return {text:out,err:best.err};
+    return {text:out,err:best.err,tot:withSeps(best.st.wt,best.seps)};
   }
 
-  var RT=null, maxErr=0;
-  function half(txt,target,fine){
+  // محاذاة: يُقسم الشطر عند حدّ كلمة بحيث يكون عرض الجزء الأول = Dp تمامًا
+  // في الصدر: Dp = الإزاحة − مسافة (فتبدأ الكلمة التالية فوق بداية العجز)
+  // في العجز: Dp = عرض الشطر − الإزاحة (فتنتهي كلمة تحت نهاية الصدر)
+  function alignFit(text,T,Dp){
+    var words=text.split(' '), F=FL.length, best=null;
+    for(var k=1;k<words.length;k++){
+      var S=[], ok=true;
+      for(var f=0;f<F;f++){ S.push(T[f]-Dp[f]-SPW[f][0]); if(Dp[f]<=0||S[f]<=0) ok=false; }
+      if(!ok) continue;
+      var r1=robustFit(words.slice(0,k).join(' '),Dp), r2=robustFit(words.slice(k).join(' '),S), m=0, real=0;
+      for(var f2=0;f2<F;f2++){
+        [(r1.tot[f2]-Dp[f2])/T[f2],(r2.tot[f2]-S[f2])/T[f2]].forEach(function(e){ var a=Math.abs(e), w=e>0?a*1.5:a; if(w>m) m=w; if(a>real) real=a; });
+      }
+      if(!best || m<best.w) best={text:r1.text+' '+r2.text,err:real,w:m};
+    }
+    if(!best){ var r=robustFit(text,T); return {text:r.text,err:r.err,w:1}; }
+    return best;
+  }
+
+  var RT=null, maxErr=0, ADS=null, ADA=null;
+  function half(txt,target,fine,al){
     var el=document.createElement('span'); el.className='half'; el.style.width=target+'px';
     if(!txt){ return {el:el,text:''}; }
-    if(RT){ var rr=robustFit(txt.split(/\s+/).filter(Boolean).join(' '),RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err; return {el:el,text:rr.text}; }
+    if(RT){ var nt=txt.split(/\s+/).filter(Boolean).join(' '), rr=al?alignFit(nt,RT,al):robustFit(nt,RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err; return {el:el,text:rr.text}; }
     var r=fit(txt,target); el.textContent=r.text;
     if(fine && r.gaps>0 && r.width<target) el.style.wordSpacing=((target-r.width)/r.gaps)+'px';
     return {el:el,text:r.text};
@@ -153,7 +173,9 @@
     $('#sizeV').textContent=size;
     var sys=fam==='sans-serif';
     if(!sys){ try{ await document.fonts.load(size+'px "'+fam+'"','بسم الله'); }catch(e){} }
-    var robust=$('#robust').checked;
+    var robust=$('#robust').checked, lay=$('#layout').value, align=$('#align').checked&&lay==='stag', useModel=robust||align;
+    $('#align').disabled=lay!=='stag';
+    FL=robust?RF:[fam];
     if(robust){ try{ await Promise.all(RF.filter(function(f){return f!=='sans-serif'}).map(function(f){return document.fonts.load('100px "'+f+'"','بسم الله')})); }catch(e){} }
     if(my!==seq) return;
     $('#cal').disabled=robust; $('#fine').disabled=robust;
@@ -169,17 +191,31 @@
     var norm=function(h){return h.split(/\s+/).filter(Boolean).join(' ')};
     var widths=[]; lines.forEach(function(p){ p.forEach(function(h){ if(h) widths.push(measure(norm(h))); }); });
     maxErr=0;
-    if(robust){
-      WC={}; SPW=RF.map(function(f){ return RSP.map(function(x){ return mwF(x,f); }); });
-      RT=RF.map(function(f,fi){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=hemiW(norm(h),fi); if(w>m) m=w; } }); }); return m; });
+    if(useModel){
+      WC={}; SPW=FL.map(function(f){ return RSP.map(function(x){ return mwF(x,f); }); });
+      RT=FL.map(function(f,fi){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=hemiW(norm(h),fi); if(w>m) m=w; } }); }); return m; });
     } else RT=null;
     var target=Math.max.apply(null,widths), maxStretch=0, fine=$('#fine').checked, outLines=[];
-    var lay=$('#layout').value, stag=lay!=='side', off=lay==='below'?0:$('#off').value;
+    var stag=lay!=='side', off=lay==='below'?0:$('#off').value;
     $('#off').disabled=lay!=='stag';
     $('#offV').textContent=off; poemEl.style.setProperty('--off',off+'em');
     var gap=$('#gap').value, hg=gap==='h'&&stag, every=gap==='h'?1:+gap;
     poemEl.classList.toggle('hgap',hg);
     var indent=Math.max(0,Math.round(off*size/(measure(' ')||1)));
+    ADS=ADA=null;
+    if(align){
+      // اختيار إزاحة قريبة مما اخترته تسمح بأفضل محاذاة لكل الأبيات
+      var keepHP=HP; HP=false; var bestN=indent, bestS=Infinity;
+      var sample=lines.filter(function(p){return p[0]&&p[1]}).slice(0,40);
+      for(var nn=Math.max(2,indent-3);nn<=indent+3;nn++){
+        var Ds=SPW.map(function(r){return (nn-1)*r[0]}), Da=SPW.map(function(r,f){return RT[f]-nn*r[0]}), tot=0;
+        sample.forEach(function(p){ tot+=alignFit(norm(p[0]),RT,Ds).w+alignFit(norm(p[1]),RT,Da).w; });
+        if(tot<bestS){ bestS=tot; bestN=nn; }
+      }
+      HP=keepHP; indent=bestN;
+      ADS=SPW.map(function(r){return (indent-1)*r[0]}); ADA=SPW.map(function(r,f){return RT[f]-indent*r[0]});
+      poemEl.style.setProperty('--off',(indent*measure(' '))+'px');
+    }
     for(var li=0;li<lines.length;li++){
       if(li && li%8===0){
         $('#stats').textContent='جارٍ الضبط… '+Math.round(li*100/lines.length)+'٪';
@@ -188,7 +224,7 @@
       }
       var p=lines[li];
       var row=document.createElement('div'); row.className='bayt'+(stag?' stag':'');
-      var a=half(p[0],target,fine), b=half(p[1],target,fine);
+      var a=half(p[0],target,fine,p[1]?ADS:null), b=half(p[1],target,fine,p[0]?ADA:null);
       p.forEach(function(h){ if(h){ var s=(target-measure(norm(h)))/target; if(s>maxStretch) maxStretch=s; } });
       row.appendChild(a.el); row.appendChild(b.el); poemEl.appendChild(row);
       if(stag){ outLines.push(a.text); if(b.text){ if(hg) outLines.push(''); outLines.push(' '.repeat(indent)+b.text); } }
@@ -197,7 +233,7 @@
     }
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
-      +(robust?'  •  أكبر فرق متوقع بين الخطوط: '+(Math.round(maxErr*1000)/10)+'٪':'')
+      +(useModel?(robust?'  •  أكبر فرق متوقع بين الخطوط: ':'  •  أكبر انحراف: ')+(Math.round(maxErr*1000)/10)+'٪':'')
       +(maxStretch>0.35?'  •  تفاوت كبير بين الأشطر، وقد يبدو المدّ ظاهرًا':'');
   }
 
@@ -212,6 +248,7 @@
   $('#hp').addEventListener('change',run);
   $('#robust').addEventListener('change',run);
   $('#gap').addEventListener('change',run);
+  $('#align').addEventListener('change',run);
   $('#off').addEventListener('input',later);
   $('#rails').addEventListener('change',function(){ poemEl.classList.toggle('rails',this.checked); });
   $('#copy').addEventListener('click',function(){

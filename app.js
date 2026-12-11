@@ -302,3 +302,11 @@
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(run);
   run();
 })();
+
+(function(){
+  var root=document.documentElement, sws=document.querySelectorAll('.sw');
+  function set(t){ root.dataset.theme=t; try{ localStorage.setItem('kp-theme',t); }catch(e){}
+    sws.forEach(function(b){ b.setAttribute('aria-pressed',b.dataset.t===t); }); }
+  var t='night'; try{ t=localStorage.getItem('kp-theme')||t; }catch(e){}
+  set(t); sws.forEach(function(b){ b.addEventListener('click',function(){ set(b.dataset.t); }); });
+})();

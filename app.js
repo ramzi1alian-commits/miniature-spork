@@ -274,6 +274,24 @@
   $('#bal').addEventListener('change',run);
   $('#off').addEventListener('input',later);
   $('#rails').addEventListener('change',function(){ poemEl.classList.toggle('rails',this.checked); });
+  // لصق ومسح بأزرار، لأن قائمة اللصق في أندرويد قد لا تظهر بعد «تحديد الكل» والمسح
+  var undoText=null, undoTimer=null;
+  function setSrc(v){ src.value=v; run(); }
+  $('#paste').addEventListener('click',async function(){
+    var t='';
+    if(window.AndroidBridge && AndroidBridge.paste){ try{ t=AndroidBridge.paste()||''; }catch(e){} }
+    else if(navigator.clipboard && navigator.clipboard.readText){ try{ t=await navigator.clipboard.readText(); }catch(e){} }
+    if(!t){ src.focus(); $('#stats').textContent='الحافظة فارغة، أو لم يُسمح بقراءتها. اضغط مطولًا داخل الخانة واختر «لصق».'; return; }
+    undoText=src.value; setSrc(t);
+  });
+  $('#clear').addEventListener('click',function(){
+    var b=$('#clear');
+    if(undoText!==null && b.dataset.undo){ setSrc(undoText); undoText=null; delete b.dataset.undo; b.textContent='🗑️ مسح'; clearTimeout(undoTimer); return; }
+    if(!src.value) return;
+    undoText=src.value; setSrc(''); b.dataset.undo='1'; b.textContent='↩️ تراجع';
+    clearTimeout(undoTimer); undoTimer=setTimeout(function(){ delete b.dataset.undo; b.textContent='🗑️ مسح'; },6000);
+  });
+
   $('#copy').addEventListener('click',function(){
     var btn=this, v=outEl.value;
     function done(){ btn.textContent='تم النسخ'; setTimeout(function(){btn.textContent='نسخ النص'},1500); }

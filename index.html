@@ -9,19 +9,24 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="bar"><h1>ضبط الأبيات</h1><p>تسوية الأشطر بالكشيدة</p></header>
 <main>
-  <h1>ضبط الأبيات بالكشيدة</h1>
-  <p class="lead">الصق القصيدة، فتُقاس الأشطر بالخط الذي تختاره، وتُضاف الكشيدة إلى الأقصر حتى تتساوى مع أطولها.</p>
 
   <div class="panel">
-    <label for="src">القصيدة</label>
+    <div class="srcbar">
+      <label for="src">القصيدة</label>
+      <span class="tools">
+        <button type="button" id="paste" class="mini">📋 لصق</button>
+        <button type="button" id="clear" class="mini">🗑️ مسح</button>
+      </span>
+    </div>
     <textarea id="src" spellcheck="false">على قدرِ أهلِ العزمِ تأتي العزائمُ * وتأتي على قدرِ الكرامِ المكارمُ
 وتعظُمُ في عينِ الصغيرِ صغارُها * وتصغُرُ في عينِ العظيمِ العظائمُ
 يكلّفُ سيفُ الدولةِ الجيشَ همَّهُ * وقد عجزتْ عنه الجيوشُ الخضارمُ</textarea>
     <p class="hint">اكتب كل بيت في سطر، وافصل بين الصدر والعجز بنجمة (*) أو بثلاث مسافات. وإن كتبت كل شطر في سطر مستقل فسأجمع كل شطرين في بيت.</p>
   </div>
 
-  <div class="panel controls">
+  <div class="panel controls"><h2 class="sec">الإعدادات</h2>
     <div>
       <label for="font">الخط</label>
       <select id="font">
@@ -73,6 +78,7 @@
     <label class="check"><input id="fine" type="checkbox"> ضبط الباقي بالمسافات (للعرض فقط)</label>
   </div>
 
+  <h2 class="sec out-sec">المعاينة</h2>
   <p class="stats" id="stats"></p>
   <div class="poem rails" id="poem" aria-live="polite"></div>
 

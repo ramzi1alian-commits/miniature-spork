@@ -42,6 +42,16 @@ public class MainActivity extends Activity {
 
     public class Bridge {
         @JavascriptInterface
+        public String paste() {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null) return "";
+            ClipData clip = cm.getPrimaryClip();
+            if (clip.getItemCount() == 0) return "";
+            CharSequence t = clip.getItemAt(0).coerceToText(MainActivity.this);
+            return t == null ? "" : t.toString();
+        }
+
+        @JavascriptInterface
         public void copy(String text) {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("poem", text));

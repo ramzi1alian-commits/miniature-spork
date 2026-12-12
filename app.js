@@ -84,7 +84,7 @@
   function mwF(t,f){ cv.font='100px '+(f==='sans-serif'?'sans-serif':'"'+f+'"'); return cv.measureText(t).width; }
   var RSP=[' ','\u200A','\u2006','\u2009','\u2005','\u2004','\u2002',' \u200A',' \u2006',' \u2009','\u2009\u200A','\u2002\u200A'];
   // قياس سريع: عرض الشطر = مجموع عروض كلماته + عروض المسافات (الكلمات العربية لا تتصل عبر المسافة)
-  var WC={}, SPW=null;
+  var WC={}, SPW=null, PROP=true, CAP=Infinity, capBreak=0;
   function wW(w,fi){ var k=fi+'|'+w, v=WC[k]; if(v===undefined) v=WC[k]=mwF(w,FL[fi]); return v; }
   function hemiW(h,fi){ var ws=h.split(' '), t=0; for(var i=0;i<ws.length;i++) t+=wW(ws[i],fi); return t+(ws.length-1)*SPW[fi][0]; }
   function wordStr(w,c){ var s=''; for(var i=0;i<w.length;i++){ if(c[i]) s+='ـ'.repeat(c[i]); s+=w[i]; } return s; }
@@ -93,6 +93,7 @@
     var cs=words.map(cands), cnt=words.map(function(){return {}}), ptr=words.map(function(){return 0});
     var order=words.map(function(_,i){return i}).filter(function(i){return cs[i].length})
       .sort(function(a,b){return words[b].length-words[a].length});
+    var nat0=words.map(function(w){ return wW(w,0); });
     var ww=words.map(function(w){ var r=[]; for(var f=0;f<F;f++) r.push(wW(w,f)); return r; });
     // الزيادة تُرى أكثر من النقص، فتُحسب أثقل قليلًا
     function score(tot){
@@ -106,7 +107,16 @@
     function snap(){ return {cnt:cnt.map(function(o){ var r={}; for(var k in o) r[k]=o[k]; return r; }), wt:wordTot()}; }
     var st=snap(), sc=score(withSeps(st.wt,plain)); st.m=sc.m; var states=[st], n=0;
     while(order.length && !sc.over && n<150){
-      var i=order[n%order.length], c=cs[i][ptr[i]++ % cs[i].length];
+      var i=order[n%order.length];
+      if(PROP){
+        // الكلمة الأضيق تُمدّ أولًا، ولا تُمدّ كلمة إن كانت ستتجاوز عرض أطول كلمة في الشطر
+        var kw=wW('ـ',0), bR=Infinity, bI=-1, bA=Infinity, bAI=i;
+        for(var oi=0;oi<order.length;oi++){ var ix=order[oi], cw=ww[ix][0];
+          if(cw<bA-1e-6){ bA=cw; bAI=ix; }
+          if(cw+kw<=CAP+kw*0.5 && cw<bR-1e-6){ bR=cw; bI=ix; } }
+        i=bI>=0?bI:bAI;   // إن لم يبقَ إلا التجاوز فتُمدّ الأضيق (حاجة اضطرارية)
+      }
+      var c=cs[i][ptr[i]++ % cs[i].length];
       cnt[i][c.j]=(cnt[i][c.j]||0)+1;
       var s1=wordStr(words[i],cnt[i]); for(var f=0;f<F;f++) ww[i][f]=wW(s1,f);
       st=snap(); sc=score(withSeps(st.wt,plain)); st.m=sc.m; states.push(st); n++;
@@ -205,7 +215,10 @@
   function half(txt,target,fine,al){
     var el=document.createElement('span'); el.className='half'; el.style.width=target+'px';
     if(!txt){ return {el:el,text:''}; }
-    if(RT){ var nt=txt.split(/\s+/).filter(Boolean).join(' '), rr=(al&&al.length)?alignMulti(nt,RT,al):robustFit(nt,RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err; if(al&&al.length&&rr.w>=1) miss++; return {el:el,text:rr.text}; }
+    if(RT){ var nt=txt.split(/\s+/).filter(Boolean).join(' ');
+      CAP=Math.max.apply(null,nt.split(' ').map(function(w){return wW(w,0)}));
+      var rr=(al&&al.length)?alignMulti(nt,RT,al):robustFit(nt,RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err;
+      if(PROP){ var kw2=wW('ـ',0); rr.text.split(/[ \u2000-\u200A]+/).forEach(function(w){ if(w&&wW(w,0)>CAP+kw2*0.5) capBreak++; }); } if(al&&al.length&&rr.w>=1) miss++; return {el:el,text:rr.text}; }
     var r=fit(txt,target); el.textContent=r.text;
     if(fine && r.gaps>0 && r.width<target) el.style.wordSpacing=((target-r.width)/r.gaps)+'px';
     return {el:el,text:r.text};
@@ -244,7 +257,7 @@
     }
     var norm=function(h){return h.split(/\s+/).filter(Boolean).join(' ')};
     var widths=[]; lines.forEach(function(p){ p.forEach(function(h){ if(h) widths.push(measure(norm(h))); }); });
-    maxErr=0; miss=0;
+    maxErr=0; miss=0; capBreak=0;
     if(useModel){
       WC={}; SPW=FL.map(function(f){ return RSP.map(function(x){ return mwF(x,f); }); });
       RT=FL.map(function(f,fi){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=hemiW(norm(h),fi); if(w>m) m=w; } }); }); return m; });
@@ -257,7 +270,7 @@
     poemEl.classList.toggle('hgap',hg);
     var indent=Math.max(0,Math.round(off*size/(measure(' ')||1)));
     ADS=ADA=null; BAL=$('#bal').checked; $('#bal').disabled=!align;
-    BELOW=lay==='below'; syncNm(lay);
+    BELOW=lay==='below'; syncNm(lay); PROP=$('#prop').checked;
     var NM=+$('#nm').value||1; $('#nm').disabled=!align;
     var guides=[], FR=[]; for(var fi=1;fi<NM;fi++) FR.push(fi/NM);
     function cutsFor(kind,nn,fr){
@@ -278,8 +291,8 @@
         for(var nn=Math.max(2,indent-2);nn<=indent+2;nn++){ var c0=cost(nn,FR); if(c0<bestS){ bestS=c0; bestN=nn; } }
         indent=bestN; poemEl.style.setProperty('--off',(indent*measure(' '))+'px');
       }
-      // مواضع الحدود الداخلية تُختار بحيث تناسب كل الأبيات (لا تُفرض مسافات متساوية)
-      for(var jj=0;NM<=3&&jj<FR.length;jj++){
+      // «متساوية تمامًا»: الحدود الداخلية على مسافات متساوية. وإلا تُختار مواضع تناسب الأبيات أكثر
+      for(var jj=0;!$('#eq').checked&&NM<=3&&jj<FR.length;jj++){
         var lo=(jj?FR[jj-1]:0)+0.12, hi=(jj<FR.length-1?FR[jj+1]:1)-0.12, bv=Infinity, bf=FR[jj], base=FR[jj];
         for(var d=-0.16;d<=0.161;d+=0.04){ var cand=base+d; if(cand<lo||cand>hi) continue; FR[jj]=cand; var cc=cost(indent,FR)+Math.abs(d)*0.2; if(cc<bv){ bv=cc; bf=cand; } }
         FR[jj]=bf;
@@ -310,6 +323,7 @@
     }
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
+      +(PROP&&capBreak?'  •  '+capBreak+' كلمة تجاوزت عرض أطول كلمة اضطرارًا':'')
       +(align&&miss?'  •  تعذّرت محاذاة '+miss+' شطرًا'+(NM>1?' (جرّب عددًا أقل من المستطيلات)':' (كلمة قصيرة لا تمتد بجمال)'):'')
       +(useModel?(robust?'  •  أكبر فرق متوقع بين الخطوط: ':'  •  أكبر انحراف: ')+(Math.round(maxErr*1000)/10)+'٪':'')
       +(maxStretch>0.35?'  •  تفاوت كبير بين الأشطر، وقد يبدو المدّ ظاهرًا':'');
@@ -328,6 +342,8 @@
   $('#gap').addEventListener('change',run);
   $('#align').addEventListener('change',run);
   $('#nm').addEventListener('change',run);
+  $('#eq').addEventListener('change',run);
+  $('#prop').addEventListener('change',run);
   $('#bal').addEventListener('change',run);
   $('#off').addEventListener('input',later);
   $('#rails').addEventListener('change',function(){ poemEl.classList.toggle('rails',this.checked); });

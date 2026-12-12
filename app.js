@@ -196,20 +196,23 @@
     return pool[0];
   }
 
-  var BELOW=false;
-  // في وضع الأعمدة: إن لم تتسع الكلمات لكل الحدود، تُسقَط بعض الحدود (يدمج عمودان) بدل ترك الشطر بلا محاذاة
+  var BELOW=false, TH=0.02, partial=0;
+  // نقبل المحاذاة فقط إن بقيت نهاية الشطر دقيقة (أقل من 2٪). وفي وضع الأعمدة نُسقط بعض الحدود (يندمج عمودان)
+  // قبل أن نتخلى عن المحاذاة، فنحافظ دائمًا على نهاية الشطر مستقيمة.
   function alignMulti(text,T,cuts){
     var r=alignCore(text,T,cuts), M=cuts.length;
-    if(r.w<1||!BELOW||M<2) return r;
-    for(var drop=1;drop<=Math.min(3,M-1);drop++){
-      var best=null, idx=[]; for(var i=0;i<M;i++) idx.push(i);
-      (function pick(start,chosen){
-        if(chosen.length===drop){ var sub=cuts.filter(function(_,k){return chosen.indexOf(k)<0}), c=alignCore(text,T,sub); if(c.w<1&&(!best||c.w<best.w)) best=c; return; }
-        for(var k=start;k<M;k++) pick(k+1,chosen.concat([k]));
-      })(0,[]);
-      if(best) return best;
+    if(r.w<TH) return r;
+    if(BELOW&&M>=2){
+      for(var drop=1;drop<=Math.min(3,M-1);drop++){
+        var best=null;
+        (function pick(start,chosen){
+          if(chosen.length===drop){ var sub=cuts.filter(function(_,k){return chosen.indexOf(k)<0}), c=alignCore(text,T,sub); if(c.w<TH&&(!best||c.w<best.w)) best=c; return; }
+          for(var k=start;k<M;k++) pick(k+1,chosen.concat([k]));
+        })(0,[]);
+        if(best){ best.partial=true; return best; }
+      }
     }
-    return r;
+    var p=robustFit(text,T); return {text:p.text,err:p.err,w:1};
   }
   var RT=null, maxErr=0, miss=0, ADS=null, ADA=null, BAL=true;
   function half(txt,target,fine,al){
@@ -218,7 +221,7 @@
     if(RT){ var nt=txt.split(/\s+/).filter(Boolean).join(' ');
       CAP=Math.max.apply(null,nt.split(' ').map(function(w){return wW(w,0)}));
       var rr=(al&&al.length)?alignMulti(nt,RT,al):robustFit(nt,RT); el.textContent=rr.text; if(rr.err>maxErr) maxErr=rr.err;
-      if(PROP){ var kw2=wW('ـ',0); rr.text.split(/[ \u2000-\u200A]+/).forEach(function(w){ if(w&&wW(w,0)>CAP+kw2*0.5) capBreak++; }); } if(al&&al.length&&rr.w>=1) miss++; return {el:el,text:rr.text}; }
+      if(PROP){ var kw2=wW('ـ',0); rr.text.split(/[ \u2000-\u200A]+/).forEach(function(w){ if(w&&wW(w,0)>CAP+kw2*0.5) capBreak++; }); } if(al&&al.length){ if(rr.w>=1) miss++; else if(rr.partial) partial++; } return {el:el,text:rr.text}; }
     var r=fit(txt,target); el.textContent=r.text;
     if(fine && r.gaps>0 && r.width<target) el.style.wordSpacing=((target-r.width)/r.gaps)+'px';
     return {el:el,text:r.text};
@@ -257,7 +260,7 @@
     }
     var norm=function(h){return h.split(/\s+/).filter(Boolean).join(' ')};
     var widths=[]; lines.forEach(function(p){ p.forEach(function(h){ if(h) widths.push(measure(norm(h))); }); });
-    maxErr=0; miss=0; capBreak=0;
+    maxErr=0; miss=0; capBreak=0; partial=0;
     if(useModel){
       WC={}; SPW=FL.map(function(f){ return RSP.map(function(x){ return mwF(x,f); }); });
       RT=FL.map(function(f,fi){ var m=0; lines.forEach(function(p){ p.forEach(function(h){ if(h){ var w=hemiW(norm(h),fi); if(w>m) m=w; } }); }); return m; });
@@ -324,6 +327,7 @@
     outEl.value=outLines.join('\n');
     $('#stats').textContent='عدد الأبيات: '+lines.length+'  •  أكبر مدّ أُضيف إلى شطر: '+Math.round(maxStretch*100)+'٪ من عرضه'
       +(PROP&&capBreak?'  •  '+capBreak+' كلمة تجاوزت عرض أطول كلمة اضطرارًا':'')
+      +(align&&partial?'  •  اندمجت أعمدة في '+partial+' شطرًا':'')
       +(align&&miss?'  •  تعذّرت محاذاة '+miss+' شطرًا'+(NM>1?' (جرّب عددًا أقل من المستطيلات)':' (كلمة قصيرة لا تمتد بجمال)'):'')
       +(useModel?(robust?'  •  أكبر فرق متوقع بين الخطوط: ':'  •  أكبر انحراف: ')+(Math.round(maxErr*1000)/10)+'٪':'')
       +(maxStretch>0.35?'  •  تفاوت كبير بين الأشطر، وقد يبدو المدّ ظاهرًا':'');

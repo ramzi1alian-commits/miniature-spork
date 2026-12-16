@@ -26,10 +26,18 @@ jobs:
             defaultConfig { applicationId 'com.ardu.sim'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
           }
           END
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_app.xml <<'END'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+            <path android:fillColor="#00878F" android:pathData="M12,0H36A12,12 0,0 1,48 12V36A12,12 0,0 1,36 48H12A12,12 0,0 1,0 36V12A12,12 0,0 1,12 0Z"/>
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:pathData="M14,14h20v20h-20zM19,14V7M29,14V7M19,41v-7M29,41v-7M14,19H7M14,29H7M41,19h-7M41,29h-7"/>
+          </vector>
+          END
           cat > app/src/main/AndroidManifest.xml <<'END'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="محاكي الأردوينو" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+            <application android:icon="@drawable/ic_app" android:label="محاكي الأردوينو" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
                 android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
                 <intent-filter>

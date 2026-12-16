@@ -696,6 +696,19 @@ if(typeof document!='undefined'){const row=document.createElement('div');row.cla
 row.innerHTML='<input type="text" id="fname" value="blink" dir="ltr" aria-label="اسم الدالة" style="flex:1;width:auto;min-width:0"><button id="mkfn" type="button">حوّل إلى دالة</button>';
 document.querySelector('.ed').before(row);
 $('mkfn').onclick=()=>{const r=toFn(code.value,$('fname').value.trim());$('err').textContent=r.err||'';if(r.err)return;stop();code.value=r.code;code.oninput()};}
+
+// دوالي المحفوظة
+{let F={};try{F=JSON.parse(localStorage.getItem('ardufn'))||{}}catch{}
+const box=document.createElement('div');box.innerHTML='<strong>دوالي</strong><div class="row" id="myfn"></div>';
+document.querySelector('.ed').before(box);
+const keep=()=>{try{localStorage.setItem('ardufn',JSON.stringify(F));return true}catch{return false}};
+const show=()=>{const r=$('myfn');r.replaceChildren(...Object.keys(F).map(n=>{const b=document.createElement('button');b.type='button';b.textContent=n+'()';b.onclick=()=>{
+ins(n+'();\n');
+if(!new RegExp('void\\s+'+n+'\\s*\\(').test(code.value)){const a=code.selectionStart;code.value=code.value.trimEnd()+'\n\n'+F[n]+'\n';code.setSelectionRange(a,a);code.oninput()}};return b}));
+if(!r.children.length)r.textContent='لا توجد دوال محفوظة بعد';else{const d=document.createElement('button');d.type='button';d.textContent='حذف الدالة المكتوب اسمها';d.onclick=()=>{delete F[$('fname').value.trim()];keep();show()};r.append(d)}};
+$('mkfn').addEventListener('click',()=>{const n=$('fname').value.trim(),m=new RegExp('void '+n+'\\(\\) \\{[\\s\\S]*\\}').exec(code.value);
+if($('err').textContent||!m)return;F[n]=m[0];if(!keep())$('err').textContent='تعذر الحفظ الدائم في هذا المتصفح';show()});
+show();}
 </script>
 </body>
 </html>

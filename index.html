@@ -709,6 +709,25 @@ if(!r.children.length)r.textContent='لا توجد دوال محفوظة بعد'
 $('mkfn').addEventListener('click',()=>{const n=$('fname').value.trim(),m=new RegExp('void '+n+'\\(\\) \\{[\\s\\S]*\\}').exec(code.value);
 if($('err').textContent||!m)return;F[n]=m[0];if(!keep())$('err').textContent='تعذر الحفظ الدائم في هذا المتصفح';show()});
 show();}
+
+// إضافة setup و loop تلقائياً ومنع تكرارهما
+const insPlaced=ins;
+ins=function(t){
+  const has=n=>new RegExp('void\\s+'+n+'\\s*\\(').exec(code.value);
+  const tm=/^void (setup|loop)\(/.exec(t);
+  if(tm&&has(tm[1])){const v=code.value;let i=v.indexOf('{',has(tm[1]).index)+1,d=1;for(;i<v.length;i++){if(v[i]=='{')d++;if(v[i]=='}'&&!--d)break}
+    const a=v.slice(0,i).trimEnd().length;code.setSelectionRange(a,a);code.oninput();return}
+  if(/;\n$/.test(t)&&!/^(#|int |float |char |bool |String |long |const |Servo|return)/.test(t)&&!(has('setup')&&has('loop'))){
+    let v=code.value,a=code.selectionStart;
+    for(const n of ['setup','loop'])if(!has(n)){const x='void '+n+'() {\n}\n';
+      if(n=='setup'){v=x+v;a+=x.length}else{const m=has('setup');let i=v.indexOf('{',m.index)+1,d=1;for(;i<v.length;i++){if(v[i]=='{')d++;if(v[i]=='}'&&!--d)break}
+        v=v.slice(0,i+1)+'\n'+x+v.slice(i+1).replace(/^\n/,'')}
+      code.value=v}
+    code.setSelectionRange(0,0);
+  }
+  insPlaced(t);
+};
+document.head.insertAdjacentHTML('beforeend','<style>#myfn button{direction:ltr}</style>');
 </script>
 </body>
 </html>
